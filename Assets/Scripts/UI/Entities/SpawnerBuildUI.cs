@@ -21,12 +21,12 @@ public class SpawnerBuildUI : MonoBehaviour
 
     public void SetSpawnEntity(int index)
     {
-        if(playerController.BuildingChoose.Count > 0)
+        if(playerController.SelectedBuildings.Count > 0)
         {
-            if(buildingIndex >= playerController.BuildingChoose.Count)
+            if(buildingIndex >= playerController.SelectedBuildings.Count)
                 buildingIndex = 0;
 
-            if(playerController.BuildingChoose[buildingIndex].TryGetComponent(out SpawnerBuild spawnerBuild))
+            if(playerController.SelectedBuildings[buildingIndex].TryGetComponent(out SpawnerBuild spawnerBuild))
                 spawnerBuild.SetEntityToSpawn(index);
         }
 

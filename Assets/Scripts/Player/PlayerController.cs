@@ -10,6 +10,7 @@ public class PlayerController : MonoBehaviour
     public static PlayerController Instance;
 
     private Player player;
+    private PlayerEntitiesController playerEntityController;
     private PlayerUnitsController playerUnitsController;
     private HighlightManager highlightManager;
     [HideInInspector] public UI UserInterface;
@@ -24,9 +25,13 @@ public class PlayerController : MonoBehaviour
 
     private Vector2 startChoosePos;
 
-    public List<Entity> UnitChoose { get; private set; } = new List<Entity>();
-    public List<Entity> BuildingChoose { get; private set; } = new List<Entity>();
-    public List<Entity> ConstructionChoose { get; private set; } = new List<Entity>();
+    private List<uint> _selectedUnitNetIds = new List<uint>();
+    private List<uint> _selectedBuildingNetIds = new List<uint>();
+    private List<uint> _selectedConstructionNetIds = new List<uint>();
+
+    private List<Entity> _selectedUnits = new List<Entity>();
+    private List<Entity> _selectedBuildings = new List<Entity>();
+    private List<Entity> _selectedConstructions = new List<Entity>();
 
     public Dictionary<string, List<SpawnerBuild>> SpawnerBuildingsByType { get; private set; } = new Dictionary<string, List<SpawnerBuild>>();
 
@@ -38,6 +43,14 @@ public class PlayerController : MonoBehaviour
     public int PlayerID => player.ID;
 
     public event Action OnUnitChooseChanged;
+
+    public List<uint> SelectedUnitNetIds => _selectedUnitNetIds;
+    public List<uint> SelectedBuildingNetIds => _selectedUnitNetIds;
+    public List<uint> SelectedConstructionNetIds => _selectedUnitNetIds;
+
+    public IReadOnlyList<Entity> SelectedUnits => _selectedUnits;
+    public IReadOnlyList<Entity> SelectedBuildings => _selectedBuildings;
+    public IReadOnlyList<Entity> SelectedConstructions => _selectedConstructions;
 
     void Awake()
     {
@@ -94,11 +107,11 @@ public class PlayerController : MonoBehaviour
         }
 
         if (Input.GetKeyUp(KeyCode.Delete))
-            player.DeleteEntity();
+            playerEntityController.DeleteEntity(_selectedUnitNetIds, _selectedBuildingNetIds, _selectedConstructionNetIds);
 
         if (Input.GetKeyUp(KeyCode.Escape))
         {
-            if (UserInterface.exitGamePanel.activeSelf || (UnitChoose.Count <= 0 && BuildingChoose.Count <= 0 && ConstructionChoose.Count <= 0 && constructionPhantom == null))
+            if (UserInterface.exitGamePanel.activeSelf || (SelectedUnits.Count <= 0 && SelectedBuildings.Count <= 0 && SelectedConstructions.Count <= 0 && constructionPhantom == null))
                 UserInterface.exitGamePanel.SetActive(!UserInterface.exitGamePanel.activeSelf);
             
             ClearChoose();
@@ -113,7 +126,7 @@ public class PlayerController : MonoBehaviour
         Vector2 targetPoistion = Camera.main.ScreenToWorldPoint(mousePosition);
 
         SetСonstructionBuilding();
-        playerUnitsController.CmdSetUnitsTasks(UnitChoose.OfType<Unit>().ToArray(), targetPoistion, player.ID);
+        playerUnitsController.CmdSetUnitsTasks(SelectedUnitNetIds, targetPoistion);
         SetBuildingsSpawnPos();
     }
 
@@ -125,19 +138,23 @@ public class PlayerController : MonoBehaviour
         Vector3 targetPoistion = Floor.Instance.IsCameraInside(new Vector3(mousePosition.x * floorHalfSize.x, mousePosition.y * floorHalfSize.y, Camera.main.transform.position.z)).pos;
 
         SetСonstructionBuilding();
-        playerUnitsController.CmdSetUnitsTasks(UnitChoose.OfType<Unit>().ToArray(), targetPoistion, player.ID);
+        playerUnitsController.CmdSetUnitsTasks(SelectedUnitNetIds, targetPoistion);
         SetBuildingsSpawnPos();
     }
 
     private void ClearChoose()
     {
         highlightManager.RemoveAllTargeting();
-        highlightManager.RemoveChooseInList(UnitChoose);
-        highlightManager.RemoveChooseInList(BuildingChoose);
-        highlightManager.RemoveChooseInList(ConstructionChoose);
-        UnitChoose.Clear();
-        BuildingChoose.Clear();
-        ConstructionChoose.Clear();
+        highlightManager.RemoveChooseInList(_selectedUnits);
+        highlightManager.RemoveChooseInList(_selectedBuildings);
+        highlightManager.RemoveChooseInList(_selectedConstructions);
+        _selectedUnits.Clear();
+        _selectedBuildings.Clear();
+        _selectedConstructions.Clear();
+
+        _selectedUnitNetIds.Clear();
+        _selectedBuildingNetIds.Clear();
+        _selectedConstructionNetIds.Clear();
 
         foreach (var list in SpawnerBuildingsByType.Values)
         {
@@ -199,9 +216,10 @@ public class PlayerController : MonoBehaviour
         switch(chosen)
         {
             case Unit unit:
-                if (choose && !UnitChoose.Contains(unit))
+                if (choose && !SelectedUnits.Contains(unit))
                 {
-                    UnitChoose.Add(unit);
+                    _selectedUnits.Add(unit);
+                    _selectedUnitNetIds.Add(unit.netIdentity.netId);
 
                     unit.ChangeLocalTarget -= ReactOnChangeLocalTarget;
                     unit.ChangeLocalTarget += ReactOnChangeLocalTarget;
@@ -211,7 +229,8 @@ public class PlayerController : MonoBehaviour
                 }
                 else if (!choose)
                 {
-                    UnitChoose.Remove(unit);
+                    _selectedUnits.Remove(unit);
+                    _selectedUnitNetIds.Remove(unit.netIdentity.netId);
 
                     unit.ChangeLocalTarget -= ReactOnChangeLocalTarget;
                     unit.OnDeath -= ReactOnDeathEntity;
@@ -223,9 +242,10 @@ public class PlayerController : MonoBehaviour
                 break;
             
             case Building building:
-                if (choose && !BuildingChoose.Contains(building))
+                if (choose && !SelectedBuildings.Contains(building))
                 {
-                    BuildingChoose.Add(building);
+                    _selectedBuildings.Add(building);
+                    _selectedBuildingNetIds.Add(building.netIdentity.netId);
                     building.OnDeath += ReactOnDeathEntity;
 
                     if (building is ISpawner spawner && SpawnerBuildingsByType[UI.PanelKeys[spawner.IndexUI]].Contains(building) == false)
@@ -235,7 +255,8 @@ public class PlayerController : MonoBehaviour
                 }
                 else if (!choose)
                 {
-                    BuildingChoose.Remove(building);
+                    _selectedBuildings.Remove(building);
+                    _selectedBuildingNetIds.Remove(building.netIdentity.netId);
                     building.OnDeath -= ReactOnDeathEntity;
 
                     if (building is ISpawner spawner)
@@ -245,14 +266,16 @@ public class PlayerController : MonoBehaviour
                 }
                 break;
             case BuildingPhantom phantom:
-                if (choose && !ConstructionChoose.Contains(phantom))
+                if (choose && !SelectedConstructions.Contains(phantom))
                 {
-                    ConstructionChoose.Add(phantom);
+                    _selectedConstructions.Add(phantom);
+                    _selectedConstructionNetIds.Add(phantom.netIdentity.netId);
                     phantom.OnDeath += ReactOnDeathEntity;
                 }
                 else if (!choose)
                 {
-                    ConstructionChoose.Remove(phantom);
+                    _selectedConstructions.Remove(phantom);
+                    _selectedConstructionNetIds.Remove(phantom.netIdentity.netId);
                     phantom.OnDeath -= ReactOnDeathEntity;
                 }
                 break;
@@ -307,15 +330,18 @@ public class PlayerController : MonoBehaviour
         switch(entity)
         {
             case Unit unit:
-                UnitChoose.Remove(unit);
+                _selectedUnits.Remove(unit);
+                _selectedUnitNetIds.Remove(unit.netIdentity.netId);
 
                 OnUnitChooseChanged?.Invoke();
                 break;
             case Building building:
-                BuildingChoose.Remove(building);
+                _selectedBuildings.Remove(building);
+                _selectedBuildingNetIds.Remove(building.netIdentity.netId);
                 break;
             case BuildingPhantom phantom:
-                ConstructionChoose.Remove(phantom);
+                _selectedConstructions.Remove(phantom);
+                _selectedConstructionNetIds.Remove(phantom.netIdentity.netId);
                 break;
         }
     }
@@ -331,13 +357,13 @@ public class PlayerController : MonoBehaviour
 
     private void SetBuildingsSpawnPos()
     {
-        if (BuildingChoose.Count > 0)
+        if (SelectedBuildings.Count > 0)
         {
             Vector2 mousePosition = Input.mousePosition;
 
             Vector2 targetPoistion = Camera.main.ScreenToWorldPoint(mousePosition);
 
-            foreach (Building building in BuildingChoose)
+            foreach (Building building in SelectedBuildings)
             {
                 if (building.TryGetComponent(out SpawnerBuild SpawnBuild))
                 {
@@ -397,10 +423,11 @@ public class PlayerController : MonoBehaviour
         UserInterface.OpenLoseUI();
     }
 
-    public void Initialize(Player player, PlayerUnitsController playerUnitsController)
+    public void Initialize(Player player)
     {
         this.player = player;
-        this.playerUnitsController = playerUnitsController;
+        this.playerUnitsController = player.UnitsController;
+        this.playerEntityController = player.EntityController;
 
         if (UserInterface.exitGamePanel != null)
         {

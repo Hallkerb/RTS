@@ -27,6 +27,10 @@ public class PlayerBuildingsManager : NetworkBehaviour
     [Server]
     public void UnregisterConstruction(Entity construction)
     {
+        if (construction == null) return;
+
+        construction.OnDeath -= UnregisterConstruction;
+
         if (buildingPhantoms.Contains(construction))
             buildingPhantoms.Remove(construction as BuildingPhantom);
     }
@@ -58,10 +62,10 @@ public class PlayerBuildingsManager : NetworkBehaviour
         return nearest;
     }
 
-    public void PlaceConstruct(bool resetTasks, int index, Vector2 pos) => CmdPlaceConstruct(player.Controller.UnitChoose.OfType<Unit>().ToList(), resetTasks, index, pos);
+    public void PlaceConstruct(bool resetTasks, int index, Vector2 pos) => CmdPlaceConstruct(player.Controller.SelectedUnitNetIds, resetTasks, index, pos);
 
     [Command]
-    private void CmdPlaceConstruct(List<Unit> unitChoose, bool resetTasks, int index, Vector2 pos)
+    private void CmdPlaceConstruct(List<uint> selectedUnitsID, bool resetTasks, int index, Vector2 pos)
     {
         var spawnData = player.Controller.UserInterface.BuildingsUI.GetSpawnData(index);
         var phantomPrefub = spawnData.Entity as BuildingPhantom;
@@ -73,7 +77,7 @@ public class PlayerBuildingsManager : NetworkBehaviour
         RegisterConstruction(newBuilding);
         newBuilding.OnDeath += UnregisterConstruction;
 
-        player.UnitsController.SetUnitsBuilding(unitChoose, newBuilding, player.ID, resetTasks);
+        player.UnitsController.SetUnitsBuilding(selectedUnitsID, newBuilding, resetTasks);
         newBuilding.StartConstruct();
     }
 

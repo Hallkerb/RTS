@@ -11,6 +11,7 @@ public class Player : NetworkBehaviour
     [SerializeField] private MenuUI menuUI;
 
     private PlayerController controller;
+    private PlayerEntitiesController entityController;
     private PlayerUnitsController unitsController;
     private PlayerBuildingsManager buildingsManager;
     private PlayerEconomy economy;
@@ -67,6 +68,7 @@ public class Player : NetworkBehaviour
         private set => _IsInitialized = value;
     }
 
+    public PlayerEntitiesController EntityController => entityController;
     public PlayerUnitsController UnitsController => unitsController;
     public PlayerEconomy Economy => economy;
     public PlayerController Controller => controller;
@@ -78,6 +80,7 @@ public class Player : NetworkBehaviour
             menuUI = FindFirstObjectByType<MenuUI>();
         else
         {
+            entityController = GetComponent<PlayerEntitiesController>();
             unitsController = GetComponent<PlayerUnitsController>();
             economy = GetComponent<PlayerEconomy>();
             buildingsManager = GetComponent<PlayerBuildingsManager>();
@@ -90,7 +93,7 @@ public class Player : NetworkBehaviour
         base.OnStartLocalPlayer();
         
         if (SceneManager.GetActiveScene().name == "Game")
-            controller.Initialize(this, unitsController);
+            controller.Initialize(this);
     }
 
     private void SetCameraPosition(Vector2 pos)
@@ -130,25 +133,6 @@ public class Player : NetworkBehaviour
 
             menuUI.ConnectLobby(StopClient);
         }
-    }
-
-    public void DeleteEntity() => CmdDeleteEntity(controller.UnitChoose, controller.BuildingChoose, controller.ConstructionChoose);
-
-    [Command]
-    private void CmdDeleteEntity(List<Entity> unitChoose, List<Entity> buildingChoose, List<Entity> ConstructionChoose)
-    {
-        var safeUnits = unitChoose.Where(u => u != null).ToArray();
-        var safeBuildings = buildingChoose.Where(b => b != null).ToArray();
-        var safeConstruction = ConstructionChoose.Where(c => c != null).ToArray();
-
-        foreach (var unit in safeUnits)
-            unit.Destruction();
-
-        foreach (var building in safeBuildings)
-            building.Destruction();
-
-        foreach (var construction in safeConstruction)
-            construction.Destruction();
     }
 
     [TargetRpc]

@@ -9,9 +9,9 @@ public class EntityButtonUITooltip : UIHoverTooltip
 
         EntitySpawnData entitySpawnData = null;
 
-        if (playerController.BuildingChoose.Count > 0)
+        if (playerController.SelectedBuildings.Count > 0)
         {
-            if (playerController.BuildingChoose[0].TryGetComponent(out SpawnerBuild spawnerBuild))
+            if (playerController.SelectedBuildings[0].TryGetComponent(out SpawnerBuild spawnerBuild))
                 entitySpawnData = spawnerBuild.GetEntitySpawnData(eventData.pointerCurrentRaycast.gameObject.transform.GetSiblingIndex());
         }
 

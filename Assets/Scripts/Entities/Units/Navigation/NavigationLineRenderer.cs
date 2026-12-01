@@ -35,8 +35,8 @@ public class NavigationLineRenderer : MonoBehaviour
 
     private void HandleUnitChooseChanged()
     {
-        if (playerController.UnitChoose.Count == 1)
-            Enable(playerController.UnitChoose[0] as Unit);
+        if (playerController.SelectedUnits.Count == 1)
+            Enable(playerController.SelectedUnits[0] as Unit);
         else
             Disable();
     }
