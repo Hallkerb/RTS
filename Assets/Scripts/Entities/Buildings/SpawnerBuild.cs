@@ -120,7 +120,7 @@ public class SpawnerBuild : Building, ISpawner
         Vector2 direction = (spawnPoint - (Vector2)transform.position).normalized;
         Vector2 spawnPos = spawnPoint + direction * spawnData.SpawnOffset;
 
-        SpawnerManager.Instance.Spawn(spawnData.Entity, spawnPos , Quaternion.identity, PlayerID, connectionToClient);
+        SpawnerManager.Instance.Spawn(spawnData.Entity, spawnPos , Quaternion.identity, connectionToClient, PlayerID);
     }
 
     private IEnumerator TimerToSpawn()

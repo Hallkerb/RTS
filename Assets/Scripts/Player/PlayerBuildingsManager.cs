@@ -72,7 +72,7 @@ public class PlayerBuildingsManager : NetworkBehaviour
 
         if (phantomPrefub == null || player.Economy.SpendResources(spawnData.GetPrice()) == false) return;
 
-        BuildingPhantom newBuilding = SpawnerManager.Instance.Spawn(phantomPrefub, pos, Quaternion.identity, player.ID, connectionToClient) as BuildingPhantom;
+        BuildingPhantom newBuilding = SpawnerManager.Instance.Spawn(phantomPrefub, pos, Quaternion.identity, connectionToClient, player.ID) as BuildingPhantom;
 
         RegisterConstruction(newBuilding);
         newBuilding.OnDeath += UnregisterConstruction;
@@ -98,6 +98,6 @@ public class PlayerBuildingsManager : NetworkBehaviour
 
         if (phantomPrefub == null) return;
 
-        SpawnerManager.Instance.Spawn(phantomPrefub.Building, pos, Quaternion.identity, player.ID, connectionToClient);
+        SpawnerManager.Instance.Spawn(phantomPrefub.Building, pos, Quaternion.identity, connectionToClient, player.ID);
     }
 }

@@ -181,7 +181,7 @@ public class BuildingPhantom : Entity
 
     private void ConstructBuilding()
     {
-        SpawnerManager.Instance.Spawn(building, transform.position, Quaternion.identity, PlayerID, connectionToClient);
+        SpawnerManager.Instance.Spawn(building, transform.position, Quaternion.identity, connectionToClient, PlayerID);
 
         Destruction();
     }
@@ -190,7 +190,7 @@ public class BuildingPhantom : Entity
     {
         // ONLY FOR TESTING PURPOSES, REMOVE LATER
 
-        SpawnerManager.Instance.Spawn(building, transform.position, Quaternion.identity, PlayerID, connectionToClient);
+        SpawnerManager.Instance.Spawn(building, transform.position, Quaternion.identity, connectionToClient, PlayerID);
 
         Destruction();
     }

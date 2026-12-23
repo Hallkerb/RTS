@@ -14,17 +14,25 @@ public class SpawnerManager : NetworkBehaviour
     void Awake()
     {
         Instance = this;
+    }
 
-        if (isServer)
-            _entitiesByNetId = new Dictionary<uint, Entity>();
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+
+        _entitiesByNetId = new Dictionary<uint, Entity>(2048);
     }
 
     [Server]
-    public Entity Spawn(Entity entity, Vector2 position, Quaternion quaternion, int playerID, NetworkConnectionToClient conn)
+    public Entity Spawn(Entity entity, Vector2 position, Quaternion quaternion, NetworkConnectionToClient conn = null, int playerID = -1)
     {
         Entity obj = ObjectPooler.Instance.Get(entity.gameObject, position, quaternion).GetComponent<Entity>();
         obj.Initialize(playerID);
         NetworkServer.Spawn(obj.gameObject, conn);
+
+        Register(obj);
+        obj.OnDeath -= HandleOnDeath;
+        obj.OnDeath += HandleOnDeath;
 
         OnSpawn?.Invoke(obj.gameObject);
 
@@ -32,54 +40,31 @@ public class SpawnerManager : NetworkBehaviour
     }
 
     [Server]
-    public Entity Spawn(Entity entity, Vector2 position, Quaternion quaternion, NetworkConnectionToClient conn)
+    private void HandleOnDeath(Entity entity)
     {
-        GameObject obj = ObjectPooler.Instance.Get(entity.gameObject, position, quaternion);
-        NetworkServer.Spawn(obj, conn);
-
-        OnSpawn?.Invoke(obj);
-
-        return obj.GetComponent<Entity>();
+        Unregister(entity);
     }
-
+    
     [Server]
-    public Entity Spawn(Entity entity, Vector2 position, Quaternion quaternion)
+    private void Register(Entity entity)
     {
-        GameObject obj = ObjectPooler.Instance.Get(entity.gameObject, position, quaternion);
-        NetworkServer.Spawn(obj);
-
-        OnSpawn?.Invoke(obj);
-
-        return obj.GetComponent<Entity>();
-    }
-
-    [Server]
-    public void Register(Entity entity)
-    {
-        if (entity == null || entity.netId == 0)
-            return;
-
         _entitiesByNetId[entity.netId] = entity;
     }
 
     [Server]
-    public void Unregister(Entity entity)
+    private void Unregister(Entity entity)
     {
         if (entity == null)
             return;
 
         _entitiesByNetId.Remove(entity.netId);
+
+        entity.OnDeath -= HandleOnDeath;
     }
 
     [Server]
     public bool TryGet(uint netId, out Entity entity)
     {
         return _entitiesByNetId.TryGetValue(netId, out entity) && entity != null;
-    }
-
-    [Server]
-    public void Clear()
-    {
-        _entitiesByNetId.Clear();
     }
 }
